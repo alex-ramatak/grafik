@@ -1,0 +1,18 @@
+{
+  "name": "Мой график",
+  "short_name": "Мой график",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#171622",
+  "theme_color": "#25233a",
+  "description": "Персональный калькулятор рабочего расписания",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

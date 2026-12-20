@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#25233a"><meta name="description" content="Персональный калькулятор рабочего расписания">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Мой график</title>
+<style>
+:root{color-scheme:dark;--bg:#171622;--panel:#242333;--panel2:#302e43;--text:#f6f4ff;--muted:#aaa7bd;--accent:#b98cff;--line:#3c394f;--danger:#ff8c9b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(100%,520px);margin:auto;padding:calc(22px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}h1{font-size:27px;line-height:1.15;margin:0}.sub{color:var(--muted);font-size:12px;letter-spacing:.11em;margin-top:6px}
+button,input{font:inherit}button{border:0;border-radius:14px;padding:12px 15px;background:var(--panel2);color:var(--text);cursor:pointer}.gear{width:46px;height:46px;font-size:21px;padding:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0}
+label{display:block;color:var(--muted);font-size:13px;margin-bottom:9px}input[type=time],input[type=number],input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:13px;color:var(--text);padding:13px;font-size:20px;outline:none}
+input[type=time]{font-size:25px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.tab{border:1px solid var(--line);background:var(--panel);font-weight:650}.tab.active{background:var(--accent);color:#21172f;border-color:var(--accent)}
+.results{display:grid}.result{display:flex;align-items:center;gap:13px;padding:15px 0;border-bottom:1px solid var(--line)}.result:last-child{border:0;padding-bottom:2px}
+.ico{width:43px;height:43px;display:grid;place-items:center;background:var(--panel2);border-radius:13px;font-size:21px;flex-shrink:0}.info{flex:1;min-width:0}.name{font-weight:650}.detail{font-size:12px;color:var(--muted);margin-top:3px}.time{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.04em}.day{font-size:11px;color:var(--muted)}
+.actions{display:flex;gap:10px;margin-top:15px}.actions button{flex:1}.primary{background:var(--accent);color:#21172f;font-weight:700}.secondary{background:transparent;border:1px solid var(--line)}
+.settings{display:none}.settings.open{display:block}.settingsTitle{margin-top:20px}.field{margin:13px 0}.row{display:grid;grid-template-columns:1fr 116px;align-items:center;gap:12px}.row span{font-size:14px}.note{font-size:12px;color:var(--muted);margin:14px 2px 0}.error{color:var(--danger);font-size:13px;margin-top:9px;display:none}footer{text-align:center;color:var(--muted);font-size:11px;margin-top:22px}
+</style></head>
+<body><main>
+<header><div><h1>Мой график</h1><div class="sub">КАЛЬКУЛЯТОР РАБОЧЕГО ДНЯ</div></div><button class="gear" id="settingsToggle" aria-label="Настройки">⚙</button></header>
+<nav class="tabs" aria-label="Профили"><button class="tab active" id="tab0"></button><button class="tab" id="tab1"></button></nav>
+<section class="panel"><label for="workTime">Во сколько начинается работа?</label><input id="workTime" type="time" value="09:00"><div class="error" id="error">Укажи корректное время.</div></section>
+<section class="panel"><h2>Твоё расписание</h2><div class="results" id="results"></div><div class="actions"><button class="secondary" id="resetTime">Сбросить время</button></div></section>
+<section class="panel settings" id="settingsPanel"><h2>Настройки профилей</h2>
+<div class="field"><label for="name0">Название первой вкладки</label><input id="name0" type="text" maxlength="24"></div>
+<div class="field"><label for="name1">Название второй вкладки</label><input id="name1" type="text" maxlength="24"></div>
+<h2 class="settingsTitle">Параметры профиля «<span id="profileName"></span>»</h2>
+<div class="field row"><span>Дорога до работы (мин)</span><input id="travel" type="number" min="0" max="1440" step="5"></div>
+<div class="field row"><span>Время на сборы (мин)</span><input id="prep" type="number" min="0" max="1440" step="5"></div>
+<div class="field row"><span>Приехать заранее (мин)</span><input id="early" type="number" min="0" max="1440" step="5"></div>
+<div class="field row"><span>Продолжительность сна (ч)</span><input id="sleep" type="number" min="0.5" max="24" step="0.5"></div>
+<div class="actions"><button class="secondary" id="defaults">Сбросить профиль</button><button class="primary" id="saveSettings">Готово</button></div>
+<p class="note">У каждого профиля свои параметры и время начала работы. Изменения сохраняются автоматически на этом устройстве.</p>
+</section>
+<footer>Работает локально на устройстве · Без аккаунта и уведомлений</footer>
+</main>
+<script>
+const DEFAULT={name:'',work:'09:00',travel:70,prep:150,early:90,sleep:9};
+const initial=[{...DEFAULT,name:'Широкий'},{...DEFAULT,name:'Узкий',work:'09:00'}];
+let profiles=initial.map(x=>({...x})),active=0;
+try{const s=JSON.parse(localStorage.getItem('mojGrafikProfiles'));if(Array.isArray(s)&&s.length===2)profiles=s.map((p,i)=>({...initial[i],...p}));active=Number(localStorage.getItem('mojGrafikActive'))||0}catch(e){}
+const $=id=>document.getElementById(id);
+function persist(){localStorage.setItem('mojGrafikProfiles',JSON.stringify(profiles));localStorage.setItem('mojGrafikActive',String(active))}
+function fmt(total){const day=Math.floor(total/1440),m=((total%1440)+1440)%1440;return{time:String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),day:day===-1?'предыдущий день':day===1?'следующий день':day< -1?`${Math.abs(day)} дн. назад`:day>1?`через ${day} дн.`:''}}
+function drawTabs(){[0,1].forEach(i=>{$('tab'+i).textContent=profiles[i].name||`Профиль ${i+1}`;$('tab'+i).classList.toggle('active',active===i)})}
+function draw(){const p=profiles[active];drawTabs();$('workTime').value=p.work;$('profileName').textContent=p.name;$('name0').value=profiles[0].name;$('name1').value=profiles[1].name;['travel','prep','early','sleep'].forEach(k=>$(k).value=p[k]);render()}
+function render(){const p=profiles[active],v=$('workTime').value;if(!/^\d\d:\d\d$/.test(v)){$('error').style.display='block';$('results').innerHTML='';return}$('error').style.display='none';p.work=v;const [h,m]=v.split(':').map(Number),start=h*60+m;
+const rows=[['💼','Приехать на работу',`За ${p.early} минут до начала`,-p.early],['🚗','Выехать из дома',`Дорога — ${p.travel} минут`,-p.early-p.travel],['☀️','Проснуться',`Сборы — ${p.prep} минут`,-p.early-p.travel-p.prep],['🌙','Лечь спать',`Сон — ${p.sleep} часов`,-p.early-p.travel-p.prep-p.sleep*60]];
+$('results').innerHTML=rows.map(([ico,name,detail,offset])=>{const t=fmt(start+offset);return `<div class="result"><div class="ico">${ico}</div><div class="info"><div class="name">${name}</div><div class="detail">${detail}</div>${t.day?`<div class="day">${t.day}</div>`:''}</div><div class="time">${t.time}</div></div>`}).join('');persist()}
+$('tab0').onclick=()=>{active=0;draw()};$('tab1').onclick=()=>{active=1;draw()};$('workTime').oninput=render;
+$('settingsToggle').onclick=()=>{$('settingsPanel').classList.toggle('open');draw()};
+$('saveSettings').onclick=()=>{const p=profiles[active],a=$('name0').value.trim(),b=$('name1').value.trim();if(!a||!b){alert('Оба названия должны быть заполнены.');return}p.name=p.name;for(const k of ['travel','prep','early','sleep']){const n=Number($(k).value);if(!Number.isFinite(n)||n<0||(k==='sleep'&&n<=0)){alert('Проверь параметры.');return}p[k]=n}profiles[0].name=a;profiles[1].name=b;draw();$('settingsPanel').classList.remove('open');persist()};
+$('defaults').onclick=()=>{const name=profiles[active].name;profiles[active]={...DEFAULT,name};draw()};
+$('resetTime').onclick=()=>{$('workTime').value='09:00';render()};
+draw();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
